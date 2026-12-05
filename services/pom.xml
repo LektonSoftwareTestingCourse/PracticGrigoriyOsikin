@@ -37,6 +37,18 @@
 
 
     <profiles>
+        <profile>
+            <id>practice-6</id>
+            <modules>
+                <module>common</module>
+                <module>card-management</module>
+                <module>authorization</module>
+                <module>switch</module>
+                <module>transaction-logger</module>
+                <module>practice-6-tests</module>
+            </modules>
+        </profile>
+
         <!-- Профиль для сборки всех модулей (по умолчанию) -->
         <profile>
             <id>all</id>
@@ -195,6 +207,18 @@
     <build>
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>integration-test</goal>
+                                <goal>verify</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
                 <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
