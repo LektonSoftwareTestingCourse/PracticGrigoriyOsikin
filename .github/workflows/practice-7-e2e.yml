@@ -1,0 +1,43 @@
+name: Practice 7 E2E
+
+on:
+  push:
+    branches: [practice-7]
+    paths-ignore:
+      - 'docs/practice-7/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/e2e-tests/**'
+      - '.github/workflows/practice-7-e2e.yml'
+  workflow_dispatch:
+
+
+jobs:
+  e2e-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start the payment stack and wait for health checks
+        run: |
+          docker compose --env-file .env.example -p practice7 up -d --build --wait --wait-timeout 240 gateway merchant-acquirer bin-lookup notification-service
+      - name: Run the five business scenarios
+        run: mvn -B -f services/pom.xml -Pe2e-tests -pl e2e-tests -am -Dtest=Practice7Scenarios -Dsurefire.failIfNoSpecifiedTests=false test
+      - name: Collect test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: practice-7-surefire
+          path: services/e2e-tests/target/surefire-reports/
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example -p practice7 logs --no-color --tail=100
+      - name: Stop the isolated stack
+        if: always()
+        run: docker compose --env-file .env.example -p practice7 down -v
