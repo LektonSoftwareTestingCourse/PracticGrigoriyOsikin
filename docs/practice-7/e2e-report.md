@@ -19,7 +19,7 @@
 ```sh
 docker compose --env-file .env.example -p practice7 up -d --build --wait --wait-timeout 240 \
   gateway merchant-acquirer bin-lookup notification-service
-mvn -B -f services/pom.xml -Pe2e-tests -pl e2e-tests -am -Dtest=Practice7Scenarios test
+mvn -B -f services/pom.xml -Pe2e-tests -pl e2e-tests -am -Dtest=Practice7Scenarios -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 
