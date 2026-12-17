@@ -40,6 +40,9 @@ public class Practice7Scenarios {
     private static final RestAssuredConfig HTTP = RestAssuredConfig.config().httpClient(
             HttpClientConfig.httpClientConfig().setParam("http.connection.timeout", 2000)
                     .setParam("http.socket.timeout", 10000));
+    private static final RestAssuredConfig BIN_HEALTH_HTTP = RestAssuredConfig.config().httpClient(
+            HttpClientConfig.httpClientConfig().setParam("http.connection.timeout", 1000)
+                    .setParam("http.socket.timeout", 1000));
 
     @BeforeClass
     public void waitForGateway() {
@@ -100,7 +103,8 @@ public class Practice7Scenarios {
 
     @Test(description = "SC-005: purchase when Bin Lookup is unavailable")
     public void binLookupUnavailable() throws Exception {
-        compose("stop", "--timeout", "5", "bin-lookup");
+        // Keep the container address registered while simulating an unresponsive dependency.
+        compose("pause", "bin-lookup");
         try {
             await().atMost(Duration.ofSeconds(10)).until(() -> {
                 try {
@@ -111,14 +115,14 @@ public class Practice7Scenarios {
             });
             verifyPurchase("SC-005");
         } finally {
-            compose("start", "bin-lookup");
+            compose("unpause", "bin-lookup");
             await().atMost(Duration.ofSeconds(90)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
                     .until(() -> binLookupHealth() == 200);
         }
     }
 
     private static int binLookupHealth() {
-        return given().config(HTTP).baseUri(BIN_LOOKUP).get("/actuator/health").statusCode();
+        return given().config(BIN_HEALTH_HTTP).baseUri(BIN_LOOKUP).get("/actuator/health").statusCode();
     }
 
     private static void verifyPurchase(String scenario) throws SQLException {
@@ -128,6 +132,8 @@ public class Practice7Scenarios {
         SoftAssert checks = new SoftAssert();
         checkAuthorization(checks, purchase, response, "00");
         checkBalance(checks, pan, 8500);
+        checks.assertEquals(scalar("SELECT count(*) FROM reservations WHERE pan = ?", pan),
+                "1", "Data: exactly one reservation");
         checks.assertEquals(scalar("SELECT reservation_amount FROM reservations WHERE pan = ?", pan),
                 "1500", "Data: reservation amount");
         checkTransaction(checks, purchase, response, "APPROVED");

@@ -11,6 +11,7 @@ on:
       - 'services/e2e-tests/**'
       - 'services/common/**'
       - 'services/pom.xml'
+      - 'docker-compose.yaml'
       - '.github/workflows/practice-7-e2e.yml'
   workflow_dispatch:
 
