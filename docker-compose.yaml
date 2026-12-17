@@ -161,6 +161,8 @@ services:
       - POSTGRES_PASSWORD=${DB_PASSWORD}
       - POSTGRES_DB=${DB_NAME}
       - BIN_LOOKUP_URL=http://bin-lookup:8080
+      # BIN enrichment must time out before the Switch retries authorization.
+      - 'SPRING_APPLICATION_JSON={"bin-lookup":{"read-timeout-ms":1000}}'
       - CARD_MGMT_URL=http://card-management:8080
     depends_on:
       postgres:
