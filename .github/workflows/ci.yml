@@ -72,6 +72,7 @@ jobs:
     needs: [ base-lint, build-common ]
 
     strategy:
+      fail-fast: false
       matrix:
         service: [ gateway, switch, authorization, card-management, terminal-simulator, merchant-acquirer, transaction-logger ]
 
@@ -99,6 +100,62 @@ jobs:
         name: jacoco-report-${{ matrix.service }}
         path: services/${{ matrix.service }}/target/site/jacoco/
         if-no-files-found: error
+
+    - name: Upload unit results for Allure
+      if: ${{ always() && contains(fromJSON('["gateway", "switch", "authorization", "card-management"]'), matrix.service) }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-results-${{ matrix.service }}
+        path: services/${{ matrix.service }}/target/allure-results/
+        if-no-files-found: error
+
+  e2e-tests:
+    if: github.ref_name == 'practice-8' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/practice-7-e2e.yml
+
+  reporting:
+    needs: [java-services, e2e-tests]
+    if: always() && needs.e2e-tests.result != 'skipped' && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: allure-results-*
+        merge-multiple: true
+        path: allure-results
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: jacoco-report-*
+        path: coverage
+    - uses: actions/cache/restore@v4
+      with:
+        path: history
+        key: allure-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          allure-v1-${{ github.ref_name }}-
+    - name: Build report with previous trends
+      run: |
+        mkdir -p history
+        if [ -f history/history.json ]; then cp -R history allure-results/; fi
+        echo "{\"buildOrder\":$GITHUB_RUN_NUMBER,\"buildName\":\"CI #$GITHUB_RUN_NUMBER\",\"buildUrl\":\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\"}" > allure-results/executor.json
+        npx --yes allure-commandline@2.32.0 generate allure-results -o allure-report
+        cp -R allure-report/history/. history/
+    - name: Collect module coverage
+      if: needs.java-services.result == 'success'
+      run: |
+        python3 scripts/coverage-trend.py coverage history/coverage.md "$GITHUB_RUN_ID"
+        cp history/coverage.md allure-report/
+        cat history/coverage.md >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: allure-report
+        path: allure-report/
+    - uses: actions/cache/save@v4
+      if: needs.java-services.result == 'success' && needs.e2e-tests.result == 'success'
+      with:
+        path: history
+        key: allure-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   frontend-dashboard:
     runs-on: ubuntu-latest
