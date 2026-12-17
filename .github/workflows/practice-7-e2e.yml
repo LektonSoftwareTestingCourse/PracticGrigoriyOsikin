@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - 'services/e2e-tests/**'
+      - 'services/common/**'
+      - 'services/pom.xml'
       - '.github/workflows/practice-7-e2e.yml'
   workflow_dispatch:
 
@@ -28,7 +30,20 @@ jobs:
         run: |
           docker compose --env-file .env.example -p practice7 up -d --build --wait --wait-timeout 240 gateway merchant-acquirer bin-lookup notification-service
       - name: Run the five business scenarios
+        id: scenarios
         run: mvn -B -f services/pom.xml -Pe2e-tests -pl e2e-tests -am -Dtest=Practice7Scenarios -Dsurefire.failIfNoSpecifiedTests=false test
+      - name: Show E2E assertions on failure
+        if: failure() && steps.scenarios.outcome == 'failure'
+        run: |
+          report=services/e2e-tests/target/surefire-reports/com.processing.e2e.tests.Practice7Scenarios.txt
+          if [[ -f "$report" ]]; then
+            cat "$report"
+            {
+              printf '### Practice 7 E2E failures\n\n```text\n'
+              cat "$report"
+              printf '\n```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Collect test reports
         if: always()
         uses: actions/upload-artifact@v4
