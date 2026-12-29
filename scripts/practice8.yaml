@@ -1,0 +1,4 @@
+services:
+  terminal-simulator:
+    environment:
+      GATEWAY_URL: http://host.docker.internal:18080

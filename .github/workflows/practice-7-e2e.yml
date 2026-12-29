@@ -13,6 +13,7 @@ on:
       - 'services/pom.xml'
       - 'docker-compose.yaml'
       - '.github/workflows/practice-7-e2e.yml'
+  workflow_call:
   workflow_dispatch:
 
 
@@ -45,6 +46,13 @@ jobs:
               printf '\n```\n'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Upload E2E results for Allure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-e2e
+          path: services/e2e-tests/target/allure-results/
+          if-no-files-found: error
       - name: Collect test reports
         if: always()
         uses: actions/upload-artifact@v4
